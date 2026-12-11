@@ -52,6 +52,18 @@
       "created_at": "2026-12-11T13:27:37.636Z",
       "sender": "macOS",
       "is_cancelled": false
+    },
+    {
+      "id": "f98d0aa6-58a2-4369-9b07-1a9b9de1dccf",
+      "role": "user",
+      "content": "Continue implementing and ensure its functional and can launch",
+      "status": "pending",
+      "model": "gemini-4-hydrogen-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-11T13:38:48.995Z",
+      "sender": "ios",
+      "is_cancelled": false
     }
   ]
 }
