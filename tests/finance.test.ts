@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   BCEAO_TIER_LIMITS,
+  CI_BILLERS,
   buildPersonalQrUri,
   calculateP2pFeeXof,
   formatIvorianPhone,
@@ -68,4 +69,27 @@ test('BCEAO tier limits align with Côte dIvoire caps', () => {
   assert.equal(BCEAO_TIER_LIMITS.TIER_0_BASIC.maxBalanceXof, 200_000);
   assert.equal(BCEAO_TIER_LIMITS.TIER_1_VERIFIED.maxBalanceXof, 4_000_000);
   assert.equal(BCEAO_TIER_LIMITS.TIER_1_VERIFIED.monthlyTopupMaxXof, 15_000_000);
+});
+
+test('Merchant QR payload parses fixed amount and label', () => {
+  const merchantQr =
+    'korapay://v1/pay?t=merchant&uid=qr_tok_abc123&name=Boulangerie%20Plateau&amt=3500';
+  assert.deepEqual(parseKoraPayQr(merchantQr), {
+    kind: 'merchant',
+    targetId: 'qr_tok_abc123',
+    phoneE164: undefined,
+    label: 'Boulangerie Plateau',
+    amountXof: 3500,
+    sig: undefined,
+  });
+});
+
+test('CI_BILLERS covers CIE, SODECI, Canal+, Orange, MTN, Moov at 0 FCFA fee', () => {
+  const codes = new Set(CI_BILLERS.map((b) => b.code));
+  for (const expected of ['CIE_CI', 'SODECI_CI', 'CANAL_PLUS_CI', 'ORANGE_CI', 'MTN_CI', 'MOOV_CI']) {
+    assert.ok(codes.has(expected), `Missing biller ${expected}`);
+  }
+  for (const b of CI_BILLERS) {
+    assert.equal(b.feeXof, 0);
+  }
 });
