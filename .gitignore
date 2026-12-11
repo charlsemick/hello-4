@@ -1,5 +1,16 @@
-# What a project can make again, and nobody needs to keep.
+# Project & Expo
 node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.env
+.env*.local
+*.tsbuildinfo
+/ios
+/android
+
+# Build / caches
 .venv/
 venv/
 __pycache__/
@@ -12,3 +23,9 @@ DerivedData/
 .cache/
 .DS_Store
 *.log
+*.pem
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
