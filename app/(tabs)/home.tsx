@@ -29,6 +29,7 @@ export default function HomeScreen() {
     hideBalances,
     toggleHideBalances,
     transactions,
+    unreadNotificationsCount,
   } = useApp();
 
   const [qrZoomOpen, setQrZoomOpen] = useState(false);
@@ -68,6 +69,13 @@ export default function HomeScreen() {
       fg: Colors.success,
       onPress: () => router.push('/vault'),
     },
+    {
+      label: 'Dépôt/Retrait',
+      icon: 'cash-outline' as const,
+      bg: '#F3E8FF',
+      fg: '#7E22CE',
+      onPress: () => router.push('/cash'),
+    },
   ];
 
   return (
@@ -85,13 +93,27 @@ export default function HomeScreen() {
               </Text>
             </Pressable>
           </View>
-          <Pressable
-            onPress={() => router.push('/settings')}
-            style={styles.settingsBtn}
-            accessibilityLabel="Paramètres"
-          >
-            <Ionicons name="settings-outline" size={22} color={Colors.textPrimary} />
-          </Pressable>
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => router.push('/notifications')}
+              style={styles.settingsBtn}
+              accessibilityLabel="Notifications"
+            >
+              <Ionicons name="notifications-outline" size={21} color={Colors.textPrimary} />
+              {unreadNotificationsCount > 0 ? (
+                <View style={styles.notifBadge}>
+                  <Text style={styles.notifBadgeText}>{unreadNotificationsCount}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+            <Pressable
+              onPress={() => router.push('/settings')}
+              style={styles.settingsBtn}
+              accessibilityLabel="Paramètres"
+            >
+              <Ionicons name="settings-outline" size={22} color={Colors.textPrimary} />
+            </Pressable>
+          </View>
         </View>
 
         {/* Emerald Balance Card */}
@@ -232,6 +254,20 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   tierText: { fontSize: 12, fontWeight: '600', color: Colors.primary },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  notifBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: Colors.error,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  notifBadgeText: { color: Colors.white, fontSize: 10, fontWeight: '800' },
   settingsBtn: {
     width: 42,
     height: 42,

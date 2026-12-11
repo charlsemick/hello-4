@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PreviewModeBanner, PrimaryButton, ScreenHeader } from '@/components/UiPrimitives';
 import { useApp } from '@/context/AppContext';
+import { KoraPayApi } from '@/services/api';
 import { Colors, Radii, Spacing } from '@/theme/tokens';
 
 const REASONS = [
@@ -19,6 +20,7 @@ export default function NewDisputeScreen() {
   const [txRef, setTxRef] = useState(referenceCode ?? '');
   const [reason, setReason] = useState<string>(REASONS[0].code);
   const [description, setDescription] = useState('');
+  const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   return (
@@ -64,12 +66,29 @@ export default function NewDisputeScreen() {
 
           <PrimaryButton
             label="Soumettre la réclamation"
-            onPress={() => {
+            loading={loading}
+            onPress={async () => {
+              setNotice(null);
+              if (!txRef.trim() || description.trim().length < 10) {
+                setNotice('Indiquez la référence et décrivez le problème (min. 10 caractères).');
+                return;
+              }
               if (backendMode !== 'LIVE_BACKEND') {
                 setNotice(t.backendRequiredBody);
                 return;
               }
-              setNotice('Réclamation enregistrée dans dispute_records.');
+              setLoading(true);
+              const res = await KoraPayApi.submitDispute({
+                referenceCode: txRef.trim(),
+                reasonCode: reason,
+                description: description.trim(),
+              });
+              setLoading(false);
+              if (!res.ok) {
+                setNotice(res.errorMessage ?? 'Impossible d’enregistrer la réclamation.');
+                return;
+              }
+              setNotice(`Réclamation créée (${res.data?.dispute.id}) — Statut: ${res.data?.dispute.status}`);
             }}
           />
         </View>

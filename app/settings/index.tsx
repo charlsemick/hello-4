@@ -1,16 +1,32 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PinPadModal } from '@/components/PinPadModal';
 import { PreviewModeBanner, PrimaryButton, ScreenHeader } from '@/components/UiPrimitives';
 import { useApp } from '@/context/AppContext';
 import { BCEAO_TIER_LIMITS, formatIvorianPhone, formatXof } from '@/domain/finance';
+import { KoraPayApi } from '@/services/api';
 import { Colors, Radii, Spacing } from '@/theme/tokens';
 
 export default function SettingsScreen() {
-  const { t, fullName, phoneE164, kycTier, locale, setLocale, devices, signOut } = useApp();
+  const {
+    t,
+    fullName,
+    phoneE164,
+    kycTier,
+    locale,
+    setLocale,
+    devices,
+    signOut,
+    backendMode,
+    refreshLiveAccount,
+  } = useApp();
   const tier = BCEAO_TIER_LIMITS[kycTier];
+  const [revokeTargetId, setRevokeTargetId] = useState<string | null>(null);
+  const [revokeError, setRevokeError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -46,8 +62,21 @@ export default function SettingsScreen() {
                 </Text>
                 <Text style={styles.devSub}>{d.platform}</Text>
               </View>
+              {!d.isCurrent ? (
+                <Pressable
+                  onPress={() => {
+                    setRevokeError(null);
+                    setRevokeTargetId(d.id);
+                  }}
+                >
+                  <Text style={styles.revokeText}>Déconnecter</Text>
+                </Pressable>
+              ) : null}
             </View>
           ))}
+          <Pressable onPress={() => router.push('/settings/change-pin')}>
+            <Text style={styles.link}>Modifier mon code secret PIN →</Text>
+          </Pressable>
         </View>
 
         <View style={styles.card}>
@@ -93,6 +122,31 @@ export default function SettingsScreen() {
           }}
         />
       </ScrollView>
+
+      <PinPadModal
+        visible={Boolean(revokeTargetId)}
+        title="Déconnecter l’appareil"
+        subtitle="Entrez votre code PIN pour révoquer cet appareil."
+        loading={loading}
+        errorMessage={revokeError}
+        onClose={() => setRevokeTargetId(null)}
+        onSubmitPin={async (pin) => {
+          if (backendMode !== 'LIVE_BACKEND') {
+            setRevokeError(t.backendRequiredBody);
+            return;
+          }
+          setLoading(true);
+          const res = await KoraPayApi.revokeDevice({ deviceId: revokeTargetId!, pin });
+          setLoading(false);
+          if (!res.ok) {
+            setRevokeError(res.errorMessage ?? 'Échec de révocation');
+            return;
+          }
+          setRevokeTargetId(null);
+          await refreshLiveAccount();
+        }}
+      />
+    </SafeAreaView>
     </SafeAreaView>
   );
 }
@@ -123,6 +177,7 @@ const styles = StyleSheet.create({
   deviceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
   devName: { fontSize: 14, fontWeight: '600', color: Colors.textPrimary },
   devSub: { fontSize: 12, color: Colors.textMuted },
+  revokeText: { fontSize: 12, fontWeight: '700', color: Colors.error },
   langRow: { flexDirection: 'row', gap: 10 },
   langBtn: {
     flex: 1,

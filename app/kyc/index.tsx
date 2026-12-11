@@ -4,12 +4,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PreviewModeBanner, PrimaryButton, ScreenHeader } from '@/components/UiPrimitives';
 import { useApp } from '@/context/AppContext';
 import { BCEAO_TIER_LIMITS, formatXof } from '@/domain/finance';
+import { KoraPayApi } from '@/services/api';
 import { Colors, Radii, Spacing } from '@/theme/tokens';
 
 export default function KycScreen() {
-  const { kycTier, t, backendMode } = useApp();
+  const { kycTier, t, backendMode, userId } = useApp();
   const [docType, setDocType] = useState<'CNI' | 'PASSPORT' | 'RESIDENCE_CARD'>('CNI');
   const [docNumber, setDocNumber] = useState('');
+  const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const currentTier = BCEAO_TIER_LIMITS[kycTier];
@@ -67,12 +69,30 @@ export default function KycScreen() {
 
           <PrimaryButton
             label="Envoyer pour vérification"
-            onPress={() => {
+            loading={loading}
+            onPress={async () => {
+              setNotice(null);
+              if (docNumber.trim().length < 5) {
+                setNotice('Veuillez saisir un numéro de pièce valide.');
+                return;
+              }
               if (backendMode !== 'LIVE_BACKEND') {
                 setNotice(t.backendRequiredBody);
                 return;
               }
-              setNotice('Téléversement sécurisé vers le bucket KYC Supabase requis.');
+              setLoading(true);
+              const res = await KoraPayApi.submitKyc({
+                documentType: docType,
+                documentNumber: docNumber.trim(),
+                documentFrontPath: `${userId}/${docType}_front.jpg`,
+                selfiePath: `${userId}/selfie.jpg`,
+              });
+              setLoading(false);
+              if (!res.ok) {
+                setNotice(res.errorMessage ?? 'Erreur lors de la soumission KYC.');
+                return;
+              }
+              setNotice(`Dossier KYC enregistré (Statut : ${res.data?.kyc.status}).`);
             }}
           />
         </View>

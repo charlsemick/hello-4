@@ -29,6 +29,17 @@ export default function ScanScreen() {
       setScanError('Code QR KoraPay non reconnu ou expiré.');
       return;
     }
+    if (parsed.kind === 'merchant') {
+      router.push({
+        pathname: '/payments/merchant',
+        params: {
+          qrToken: parsed.targetId,
+          merchantName: parsed.label ?? 'Marchand KoraPay',
+          fixedAmount: parsed.amountXof ? String(parsed.amountXof) : '',
+        },
+      });
+      return;
+    }
     router.push({
       pathname: '/transfer',
       params: {

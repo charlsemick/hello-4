@@ -22,6 +22,7 @@ export default function PaymentsScreen() {
       CI_BILLERS[0],
   );
   const [accountRef, setAccountRef] = useState('');
+  const [subscriberInfo, setSubscriberInfo] = useState<string | null>(null);
   const [amountInput, setAmountInput] = useState('');
   const [pinOpen, setPinOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -37,6 +38,37 @@ export default function PaymentsScreen() {
   );
 
   const amountXof = Number(amountInput.replace(/\D/g, '')) || 0;
+
+  const handleLookup = async () => {
+    setError(null);
+    setNotice(null);
+    setSubscriberInfo(null);
+    if (!accountRef.trim()) {
+      setError('Veuillez saisir la référence compteur/abonné.');
+      return;
+    }
+    if (backendMode !== 'LIVE_BACKEND') {
+      setNotice(`${t.backendRequiredTitle}: ${t.backendRequiredBody}`);
+      return;
+    }
+    setLoading(true);
+    const res = await KoraPayApi.lookupBiller({
+      billerCode: selected.code,
+      accountRef: accountRef.trim(),
+    });
+    setLoading(false);
+    if (!res.ok || !res.data) {
+      setError(res.errorMessage ?? 'Compte introuvable chez le facturier.');
+      return;
+    }
+    const { subscriberName, amountDueXof } = res.data.lookup;
+    setSubscriberInfo(
+      `Titulaire : ${subscriberName}${amountDueXof ? ` • Solde dû : ${formatXof(amountDueXof)}` : ''}`,
+    );
+    if (amountDueXof && amountDueXof > 0) {
+      setAmountInput(String(amountDueXof));
+    }
+  };
 
   const handlePayRequest = () => {
     setError(null);
@@ -136,6 +168,18 @@ export default function PaymentsScreen() {
             onChangeText={setAccountRef}
           />
 
+          {selected.category !== 'AIRTIME' ? (
+            <PrimaryButton
+              label={t.lookupSubscriber}
+              variant="secondary"
+              loading={loading}
+              onPress={handleLookup}
+            />
+          ) : null}
+          {subscriberInfo ? (
+            <Text style={styles.subscriberOk}>{subscriberInfo}</Text>
+          ) : null}
+
           <Text style={styles.label}>Montant (FCFA) — 0 F de frais</Text>
           <TextInput
             style={styles.input}
@@ -224,6 +268,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
   },
   error: { color: Colors.error, fontSize: 13 },
+  subscriberOk: { color: Colors.primary, fontSize: 13, fontWeight: '700' },
   noticeBox: {
     flexDirection: 'row',
     gap: 8,
