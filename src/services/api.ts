@@ -103,6 +103,88 @@ export const KoraPayApi = {
       pin,
     }),
 
+  changePin: (params: { currentPin: string; newPin: string }) =>
+    invokeEdgeFunction<{ ok: boolean; changed: boolean }>('auth-pin', {
+      action: 'change_pin',
+      current_pin: params.currentPin,
+      new_pin: params.newPin,
+    }),
+
+  registerPushToken: (pushToken: string) =>
+    invokeEdgeFunction<{ ok: boolean }>('auth-pin', {
+      action: 'register_push_token',
+      push_token: pushToken,
+    }),
+
+  resolveMerchantQr: (qrToken: string) =>
+    invokeEdgeFunction<{
+      ok: boolean;
+      session: {
+        qr_token: string;
+        session_type: 'STATIC' | 'DYNAMIC';
+        amount_xof: number | null;
+        merchants: { business_name: string; merchant_code: string; category: string } | null;
+      };
+    }>('qr-pay', { action: 'resolve', qr_token: qrToken }),
+
+  executeMerchantQrPay: (params: { qrToken: string; amountXof: number; pin: string }) =>
+    invokeEdgeFunction<{
+      transaction_id: string;
+      reference_code: string;
+      receipt_number: string;
+      amount_xof: number;
+      merchant_name: string;
+    }>(
+      'qr-pay',
+      {
+        action: 'pay',
+        qr_token: params.qrToken,
+        amount_xof: params.amountXof,
+        pin: params.pin,
+      },
+      { idempotent: true },
+    ),
+
+  lookupBiller: (params: { billerCode: string; accountRef: string }) =>
+    invokeEdgeFunction<{
+      ok: boolean;
+      lookup: {
+        billerCode: string;
+        accountRef: string;
+        subscriberName: string;
+        amountDueXof?: number;
+      };
+    }>('billers-lookup', {
+      biller_code: params.billerCode,
+      account_ref: params.accountRef,
+    }),
+
+  submitDispute: (params: { referenceCode: string; reasonCode: string; description: string }) =>
+    invokeEdgeFunction<{ ok: boolean; dispute: { id: string; status: string } }>('disputes', {
+      reference_code: params.referenceCode,
+      reason_code: params.reasonCode,
+      description: params.description,
+    }),
+
+  submitKyc: (params: {
+    documentType: 'CNI' | 'PASSPORT' | 'RESIDENCE_CARD';
+    documentNumber: string;
+    documentFrontPath: string;
+    selfiePath: string;
+  }) =>
+    invokeEdgeFunction<{ ok: boolean; kyc: { id: string; status: string } }>('kyc-submit', {
+      document_type: params.documentType,
+      document_number: params.documentNumber,
+      document_front_path: params.documentFrontPath,
+      selfie_path: params.selfiePath,
+    }),
+
+  revokeDevice: (params: { deviceId: string; pin: string }) =>
+    invokeEdgeFunction<{ ok: boolean; revoked_device_id: string }>('devices-revoke', {
+      device_id: params.deviceId,
+      pin: params.pin,
+    }),
+
   executeP2pTransfer: (params: {
     recipientPhoneE164: string;
     amountXof: number;

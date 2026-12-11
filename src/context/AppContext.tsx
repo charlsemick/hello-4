@@ -33,6 +33,14 @@ export interface DeviceRecord {
   isCurrent: boolean;
 }
 
+export interface NotificationItem {
+  id: string;
+  title: string;
+  body: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
 export interface AppState {
   isReady: boolean;
   backendMode: 'LIVE_BACKEND' | 'UI_PREVIEW';
@@ -48,18 +56,21 @@ export interface AppState {
   coffreBalanceXof: number;
   coffreLockedUntil: string | null;
   transactions: WalletTransactionItem[];
+  notifications: NotificationItem[];
   devices: DeviceRecord[];
   deviceFingerprint: string;
 }
 
 interface AppContextValue extends AppState {
   t: (typeof Translations)[Locale];
+  unreadNotificationsCount: number;
   setLocale: (loc: Locale) => void;
   toggleHideBalances: () => void;
   enterPreviewDashboard: (phoneE164?: string, fullName?: string) => void;
   unlockSession: () => void;
   signOut: () => Promise<void>;
   refreshLiveAccount: () => Promise<void>;
+  markNotificationRead: (id: string) => Promise<void>;
 }
 
 const PREVIEW_SAMPLE_TRANSACTIONS: WalletTransactionItem[] = [
@@ -119,6 +130,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     coffreBalanceXof: 0,
     coffreLockedUntil: null,
     transactions: liveConfigured ? [] : PREVIEW_SAMPLE_TRANSACTIONS,
+    notifications: liveConfigured
+      ? []
+      : [
+          {
+            id: 'preview-notif-1',
+            title: 'Bienvenue sur KoraPay CI',
+            body: 'Mode aperçu UI actif. Connectez Supabase et un PSP agréé pour vos opérations réelles.',
+            readAt: null,
+            createdAt: '2026-12-11T09:00:00Z',
+          },
+        ],
     devices: [
       {
         id: 'dev-local',
@@ -153,8 +175,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const [{ data: profile }, { data: wallets }, { data: txRows }, { data: deviceRows }] =
-      await Promise.all([
+    const [
+      { data: profile },
+      { data: wallets },
+      { data: txRows },
+      { data: deviceRows },
+      { data: notifRows },
+    ] = await Promise.all([
         client
           .from('user_profiles')
           .select('full_name, preferred_language, kyc_tier')
@@ -176,6 +203,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           .select('id, device_name, platform, last_seen_at, device_fingerprint')
           .eq('user_id', userRow.id)
           .is('revoked_at', null),
+        client
+          .from('notifications')
+          .select('id, title, body, read_at, created_at')
+          .eq('user_id', userRow.id)
+          .order('created_at', { ascending: false })
+          .limit(30),
       ]);
 
     const mainW = wallets?.find((w) => w.wallet_type === 'MAIN');
@@ -225,6 +258,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       coffreBalanceXof: getBal(coffreW),
       coffreLockedUntil: coffreW?.locked_until ?? null,
       transactions: mappedTxs,
+      notifications: (notifRows ?? []).map((n) => ({
+        id: n.id,
+        title: n.title,
+        body: n.body,
+        readAt: n.read_at,
+        createdAt: n.created_at,
+      })),
       devices: (deviceRows ?? []).map((d) => ({
         id: d.id,
         deviceName: d.device_name ?? 'Appareil',
@@ -281,25 +321,46 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const markNotificationRead = useCallback(async (id: string) => {
+    const nowIso = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) => (n.id === id ? { ...n, readAt: nowIso } : n)),
+    }));
+    const client = getSupabaseClient();
+    if (client) {
+      await client.from('notifications').update({ read_at: nowIso }).eq('id', id);
+    }
+  }, []);
+
+  const unreadNotificationsCount = useMemo(
+    () => state.notifications.filter((n) => !n.readAt).length,
+    [state.notifications],
+  );
+
   const value = useMemo<AppContextValue>(
     () => ({
       ...state,
       t: Translations[state.locale],
+      unreadNotificationsCount,
       setLocale,
       toggleHideBalances,
       enterPreviewDashboard,
       unlockSession,
       signOut,
       refreshLiveAccount,
+      markNotificationRead,
     }),
     [
       state,
+      unreadNotificationsCount,
       setLocale,
       toggleHideBalances,
       enterPreviewDashboard,
       unlockSession,
       signOut,
       refreshLiveAccount,
+      markNotificationRead,
     ],
   );
 

@@ -103,6 +103,60 @@ serve(async (req) => {
       return jsonResponse({ ok: true, verified: true });
     }
 
+    if (action === "change_pin") {
+      const { data: appUser } = await admin
+        .from("users")
+        .select("id")
+        .eq("auth_user_id", authData.user.id)
+        .single();
+      if (!appUser) throw new HttpError(404, "USER_NOT_FOUND", "User not found");
+
+      const currentPin = String(body.current_pin ?? "");
+      const newPin = String(body.new_pin ?? "");
+      if (!/^\d{4}$/.test(newPin)) {
+        throw new HttpError(400, "INVALID_PIN_FORMAT", "Le nouveau code PIN doit contenir 4 chiffres");
+      }
+
+      await verifyUserPinOrThrow(admin, appUser.id, currentPin);
+      const pepper = Deno.env.get("PIN_PEPPER") ?? "";
+      const nextHash = await hashPbkdf2Pin(newPin + pepper);
+
+      await admin
+        .from("users")
+        .update({ pin_hash: nextHash, pin_failed_attempts: 0, pin_locked_until: null })
+        .eq("id", appUser.id);
+
+      await admin.from("audit_logs").insert({
+        actor_type: "USER",
+        actor_id: appUser.id,
+        action: "PIN_CHANGED",
+        resource_type: "users",
+        resource_id: appUser.id,
+      });
+
+      return jsonResponse({ ok: true, changed: true });
+    }
+
+    if (action === "register_push_token") {
+      const { data: appUser } = await admin
+        .from("users")
+        .select("id")
+        .eq("auth_user_id", authData.user.id)
+        .single();
+      if (!appUser) throw new HttpError(404, "USER_NOT_FOUND", "User not found");
+
+      const pushToken = String(body.push_token ?? "").trim();
+      if (!pushToken) throw new HttpError(400, "INVALID_PUSH_TOKEN", "push_token requis");
+
+      await admin
+        .from("devices")
+        .update({ push_token: pushToken, last_seen_at: new Date().toISOString() })
+        .eq("user_id", appUser.id)
+        .eq("device_fingerprint", deviceFingerprint);
+
+      return jsonResponse({ ok: true });
+    }
+
     throw new HttpError(400, "UNKNOWN_ACTION", "Unsupported action");
   } catch (err) {
     if (err instanceof HttpError) {
